@@ -143,8 +143,17 @@ android {
             )
         }
     }
-    buildFeatures {
+        buildFeatures {
         buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/CONTRIBUTORS.md",
+                "META-INF/LICENSE.md"
+            )
+        }
     }
 
     dependenciesInfo {
@@ -232,6 +241,7 @@ dependencies {
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
 
     testImplementation(libs.junit)
     testImplementation(libs.json)
