@@ -62,12 +62,18 @@ internal fun lyricsContentModeTitleRes(mode: LyricsContentDisplayMode): Int = wh
 }
 
 internal fun Context.localizedScriptPreferenceTitle(preference: LyricsScriptPreference): String =
-    getString(scriptPreferenceTitleRes(preference))
+    when (preference) {
+        LyricsScriptPreference.ROMAJI -> "Romaji (Alphabet)"
+        LyricsScriptPreference.KATAKANA -> "Katakana"
+        else -> getString(scriptPreferenceTitleRes(preference))
+    }
 
 @StringRes
 internal fun scriptPreferenceTitleRes(preference: LyricsScriptPreference): Int = when (preference) {
     LyricsScriptPreference.SIMPLIFIED -> R.string.ui_script_simplified
     LyricsScriptPreference.TRADITIONAL -> R.string.ui_script_traditional
+    LyricsScriptPreference.ROMAJI -> R.string.ui_script_none
+    LyricsScriptPreference.KATAKANA -> R.string.ui_script_none
     LyricsScriptPreference.NONE -> R.string.ui_script_none
 }
 
