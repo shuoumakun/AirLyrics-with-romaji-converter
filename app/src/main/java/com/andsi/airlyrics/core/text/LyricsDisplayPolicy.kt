@@ -21,9 +21,19 @@ object LyricsDisplayPolicy {
             LyricsContentDisplayMode.ORIGINAL_WITH_TRANSLATION ->
                 renderOriginalWithTranslation(text, translated, scriptPreference)
 
-            LyricsContentDisplayMode.ORIGINAL_ONLY -> Rendered(text)
+            LyricsContentDisplayMode.ORIGINAL_ONLY -> when (scriptPreference) {
+                LyricsScriptPreference.ROMAJI -> Rendered(JapaneseText.toRomaji(text))
+                LyricsScriptPreference.KATAKANA -> Rendered(JapaneseText.toKatakana(text))
+                else -> Rendered(text)
+            }
 
-            LyricsContentDisplayMode.TRANSLATION_ONLY -> Rendered(translated)
+            LyricsContentDisplayMode.TRANSLATION_ONLY -> when (scriptPreference) {
+                LyricsScriptPreference.ROMAJI ->
+                    Rendered(translated.ifBlank { JapaneseText.toRomaji(text) })
+                LyricsScriptPreference.KATAKANA ->
+                    Rendered(translated.ifBlank { JapaneseText.toKatakana(text) })
+                else -> Rendered(translated)
+            }
         }
     }
 
@@ -32,6 +42,34 @@ object LyricsDisplayPolicy {
         translation: String,
         preference: LyricsScriptPreference
     ): Rendered {
+        when (preference) {
+            LyricsScriptPreference.ROMAJI -> {
+                if (original.isBlank()) return Rendered(translation)
+                val romaji = JapaneseText.toRomaji(original)
+                val secondaryLine = when {
+                    romaji != original && translation.isNotBlank() && translation != original ->
+                        "$romaji\n$translation"
+                    romaji != original -> romaji
+                    translation.isNotBlank() -> translation
+                    else -> null
+                }
+                return Rendered(original, secondaryLine)
+            }
+            LyricsScriptPreference.KATAKANA -> {
+                if (original.isBlank()) return Rendered(translation)
+                val katakana = JapaneseText.toKatakana(original)
+                val secondaryLine = when {
+                    katakana != original && translation.isNotBlank() && translation != original ->
+                        "$katakana\n$translation"
+                    katakana != original -> katakana
+                    translation.isNotBlank() -> translation
+                    else -> null
+                }
+                return Rendered(original, secondaryLine)
+            }
+            else -> Unit
+        }
+
         if (translation.isBlank()) return Rendered(original)
         if (original.isBlank()) return Rendered(translation)
         return when (preference) {
@@ -47,14 +85,13 @@ object LyricsDisplayPolicy {
                     })
                 }
             }
+            else -> Rendered(original, translation)
         }
     }
 
     private fun simplifiedCopy(original: String, translation: String): String = when {
         !ChineseText.containsTraditional(translation) -> translation
         !ChineseText.containsTraditional(original) -> original
-        // A zh-Hans translation may still keep a character such as 著 that tw2s only folds in
-        // phrases; it is still the simplified copy when it carries fewer of them.
         ChineseText.traditionalCharacterCount(translation) <
             ChineseText.traditionalCharacterCount(original) -> translation
         else -> original
