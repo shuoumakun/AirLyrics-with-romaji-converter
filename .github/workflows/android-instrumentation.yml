@@ -53,7 +53,7 @@ jobs:
           bash scripts/ci/install_android_packages.sh "ndk;26.3.11579264" "ndk;29.0.14206865"
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@1.88.0
+        uses: dtolnay/rust-toolchain@1.120.0
         with:
           targets: x86_64-linux-android
 
