@@ -23,7 +23,6 @@ internal data class LyricsInterludeSettings(
 }
 
 enum class LyricsSearchSource(val key: String, val supportsWordTiming: Boolean = false) {
-    /** Persisted compatibility value. New UI models local-only behavior with [LyricsSettings.autoSearchOnline]. */
     LOCAL_ONLY("local_only"),
     NETEASE("netease"),
     MUSIXMATCH("musixmatch"),
@@ -37,7 +36,6 @@ enum class LyricsSearchSource(val key: String, val supportsWordTiming: Boolean =
         fun fromKeyOrNull(key: String?): LyricsSearchSource? {
             return entries.firstOrNull { it.key == key }
         }
-
     }
 }
 
@@ -47,7 +45,6 @@ enum class LyricsContentDisplayMode(val key: String) {
     TRANSLATION_ONLY("translation_only");
 
     companion object {
-        /** The stored "auto" value of earlier versions falls back here. */
         val default: LyricsContentDisplayMode = ORIGINAL_WITH_TRANSLATION
 
         fun fromKey(key: String?): LyricsContentDisplayMode {
@@ -56,16 +53,11 @@ enum class LyricsContentDisplayMode(val key: String) {
     }
 }
 
-/**
- * Which copy to keep when a lyric ships the same sentence twice, once per script.
- *
- * The preference never rewrites a single line: [SIMPLIFIED] keeps the simplified copy of a
- * duplicate pair, [TRADITIONAL] keeps the traditional one, and [NONE] leaves both lines alone.
- * A lyric that only exists in traditional characters stays traditional.
- */
 enum class LyricsScriptPreference(val key: String) {
     SIMPLIFIED("simplified"),
     TRADITIONAL("traditional"),
+    ROMAJI("romaji"),
+    KATAKANA("katakana"),
     NONE("none");
 
     companion object {
