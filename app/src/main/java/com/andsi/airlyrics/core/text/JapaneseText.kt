@@ -1,25 +1,12 @@
 package com.andsi.airlyrics.core.text
 
-import android.icu.text.Transliterator
-import android.os.Build
+import com.atilika.kuromoji.ipadic.Tokenizer
 import java.util.Locale
 
 object JapaneseText {
 
-    private val toRomajiTransliterator: Transliterator? by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            runCatching { Transliterator.getInstance("Any-Latin; Latin-ASCII") }.getOrNull()
-        } else {
-            null
-        }
-    }
-
-    private val toKatakanaTransliterator: Transliterator? by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            runCatching { Transliterator.getInstance("Any-Katakana") }.getOrNull()
-        } else {
-            null
-        }
+    private val tokenizer: Tokenizer by lazy {
+        Tokenizer()
     }
 
     fun containsJapanese(text: String): Boolean = text.any { ch ->
@@ -31,21 +18,40 @@ object JapaneseText {
             code in 0x3400..0x4DBF    // CJK Extension A
     }
 
+    fun toKatakana(text: String): String {
+        if (text.isBlank() || !containsJapanese(text)) return text
+        val tokens = tokenizer.tokenize(text)
+        return tokens.joinToString(" ") { token ->
+            val reading = token.reading
+            when {
+                !reading.isNullOrBlank() && reading != "*" -> reading
+                else -> hiraganaToKatakana(token.surface)
+            }
+        }.replace(Regex("\\s+"), " ").trim()
+    }
+
     fun toRomaji(text: String): String {
         if (text.isBlank() || !containsJapanese(text)) return text
-        val converted = toRomajiTransliterator?.transliterate(text) ?: kanaToRomajiFallback(text)
-        return converted
+        val tokens = tokenizer.tokenize(text)
+        val words = tokens.mapNotNull { token ->
+            val surface = token.surface
+            if (surface.isBlank()) return@mapNotNull null
+            val katakana = when {
+                !token.reading.isNullOrBlank() && token.reading != "*" -> token.reading
+                containsJapanese(surface) -> hiraganaToKatakana(surface)
+                else -> return@mapNotNull surface
+            }
+            katakanaToRomaji(katakana)
+        }
+        return words
+            .joinToString(" ")
+            .replace(Regex("\\s+([,.!?])"), "$1")
             .replace(Regex("\\s+"), " ")
             .trim()
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
     }
 
-    fun toKatakana(text: String): String {
-        if (text.isBlank() || !containsJapanese(text)) return text
-        return toKatakanaTransliterator?.transliterate(text)?.trim() ?: hiraganaToKatakanaFallback(text)
-    }
-
-    private fun hiraganaToKatakanaFallback(text: String): String = buildString(text.length) {
+    private fun hiraganaToKatakana(text: String): String = buildString(text.length) {
         for (ch in text) {
             if (ch.code in 0x3041..0x3096) {
                 append((ch.code + 0x60).toChar())
@@ -55,8 +61,7 @@ object JapaneseText {
         }
     }
 
-    private fun kanaToRomajiFallback(text: String): String {
-        val katakana = hiraganaToKatakanaFallback(text)
+    private fun katakanaToRomaji(katakana: String): String {
         val out = StringBuilder()
         var i = 0
         while (i < katakana.length) {
@@ -69,12 +74,21 @@ object JapaneseText {
             }
             val ch = katakana[i]
             if (ch == 'ッ' && i + 1 < katakana.length) {
-                val nextSingle = KANA_SINGLE[katakana[i + 1]]
-                if (!nextSingle.isNullOrEmpty() && nextSingle[0] in 'a'..'z') {
-                    out.append(nextSingle[0])
+                val nextTwo = if (i + 2 < katakana.length) katakana.substring(i + 1, i + 3) else ""
+                val nextRomaji = KANA_DIGRAPHS[nextTwo] ?: KANA_SINGLE[katakana[i + 1]]
+                if (!nextRomaji.isNullOrEmpty() && nextRomaji[0] in 'a'..'z') {
+                    out.append(if (nextRomaji.startsWith("ch")) 't' else nextRomaji[0])
                 }
                 i++
                 continue
+            }
+            if (ch == 'ー' && out.isNotEmpty()) {
+                val prev = out.last()
+                if (prev in "aeiou") {
+                    out.append(prev)
+                    i++
+                    continue
+                }
             }
             out.append(KANA_SINGLE[ch] ?: ch)
             i++
@@ -93,7 +107,11 @@ object JapaneseText {
         "ギャ" to "gya", "ギュ" to "gyu", "ギョ" to "gyo",
         "ジャ" to "ja",  "ジュ" to "ju",  "ジョ" to "jo",
         "ビャ" to "bya", "ビュ" to "byu", "ビョ" to "byo",
-        "ピャ" to "pya", "ピュ" to "pyu", "ピョ" to "pyo"
+        "ピャ" to "pya", "ピュ" to "pyu", "ピョ" to "pyo",
+        "ファ" to "fa",  "フィ" to "fi",  "フェ" to "fe",  "フォ" to "fo",
+        "ティ" to "ti",  "ディ" to "di",  "デュ" to "dyu",
+        "ウィ" to "wi",  "ウェ" to "we",  "ウォ" to "wo",
+        "ヴァ" to "va",  "ヴィ" to "vi",  "ヴ" to "v",    "ヴェ" to "ve", "ヴォ" to "vo"
     )
 
     private val KANA_SINGLE = mapOf(
@@ -113,6 +131,7 @@ object JapaneseText {
         'バ' to "ba", 'ビ' to "bi", 'ブ' to "bu", 'ベ' to "be", 'ボ' to "bo",
         'パ' to "pa", 'ピ' to "pi", 'プ' to "pu", 'ペ' to "pe", 'ポ' to "po",
         'ァ' to "a", 'ィ' to "i", 'ゥ' to "u", 'ェ' to "e", 'ォ' to "o",
-        'ー' to "-", '　' to " "
+        'ャ' to "ya", 'ュ' to "yu", 'ョ' to "yo", 'ッ' to "",
+        'ー' to "-", '　' to " ", '、' to ",", '。' to "."
     )
 }
